@@ -1,0 +1,2 @@
+pdfjs-dist 6.5.438 (legacy build), Apache-2.0, from npm. sha512-vg8Pw1x+AFKy4AMDvhuWl5cOYV8d698UoEANoFFhc79hqXDnZQqnOXoxw3HG907WHOg1JYOvLhP756boddFxpA==
+Files renamed .mjs -> .js so any web server sends them as JavaScript.

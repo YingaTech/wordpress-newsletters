@@ -13,14 +13,26 @@
 
 defined('ABSPATH') || defined('YNL_TESTING') || exit;
 
+/**
+ * Midnight UTC on the same calendar day. Everything in here compares days with < and ==, which compare instants, so
+ * every date has to be in one timezone: a Sunday in the site's timezone during British Summer Time is 23:00 UTC on
+ * the Saturday, and would otherwise come out a day (and so a week of names) out.
+ */
+function ynl_day(DateTimeImmutable|string $day): DateTimeImmutable
+{
+    $ymd = is_string($day) ? $day : $day->format('Y-m-d');
+
+    return new DateTimeImmutable($ymd . ' 00:00', new DateTimeZone('UTC'));
+}
+
 /** Liturgical season of a date, as a key used for the seasonal photos. */
 function ynl_season(DateTimeImmutable $day): string
 {
-    $day = $day->setTime(0, 0);
+    $day = ynl_day($day);
     $y = (int) $day->format('Y');
     $easter = ynl_easter($y);
     $advent1 = ynl_advent1($y);
-    $christmas = new DateTimeImmutable("$y-12-25");
+    $christmas = ynl_day("$y-12-25");
     $baptism = ynl_baptism($y);
 
     if ($day < $baptism || $day >= $christmas) {
@@ -48,7 +60,7 @@ function ynl_season(DateTimeImmutable $day): string
 /** Suggested name for the Sunday on (or the Sunday after) the given date, without a leading "The". */
 function ynl_sunday_name(DateTimeImmutable $day): string
 {
-    $day = $day->setTime(0, 0);
+    $day = ynl_day($day);
     if ($day->format('w') !== '0') {
         $day = $day->modify('next sunday');
     }
@@ -132,7 +144,7 @@ function ynl_sunday_name(DateTimeImmutable $day): string
     // Saturday or Monday solemnities that move to the Sunday in England & Wales
     $moved = ['06-29' => 'Sts Peter and Paul', '08-15' => 'Assumption of the Blessed Virgin Mary', '11-01' => 'Solemnity of All Saints'];
     foreach ($moved as $date => $name) {
-        $d = new DateTimeImmutable("$y-$date");
+        $d = ynl_day("$y-$date");
         if ($day == $d || $day == $d->modify('-1 day') || $day == $d->modify('+1 day')) {
             return $name;
         }
@@ -155,19 +167,19 @@ function ynl_easter(int $y): DateTimeImmutable
     $i = intdiv($c, 4); $k = $c % 4; $l = (32 + 2 * $e + 2 * $i - $h - $k) % 7; $m = intdiv($a + 11 * $h + 22 * $l, 451);
     $month = intdiv($h + $l - 7 * $m + 114, 31); $dayn = (($h + $l - 7 * $m + 114) % 31) + 1;
 
-    return new DateTimeImmutable(sprintf('%04d-%02d-%02d', $y, $month, $dayn));
+    return ynl_day(sprintf('%04d-%02d-%02d', $y, $month, $dayn));
 }
 
 /** First Sunday of Advent: the Sunday from 27 November to 3 December. */
 function ynl_advent1(int $y): DateTimeImmutable
 {
-    return (new DateTimeImmutable("$y-11-26"))->modify('next sunday');
+    return ynl_day("$y-11-26")->modify('next sunday');
 }
 
 /** Epiphany, kept in England & Wales on the Sunday from 2 to 8 January. */
 function ynl_epiphany(int $y): DateTimeImmutable
 {
-    return (new DateTimeImmutable("$y-01-01"))->modify('next sunday');
+    return ynl_day("$y-01-01")->modify('next sunday');
 }
 
 /** Baptism of the Lord: the Sunday after Epiphany, or the Monday after it when Epiphany is on 7 or 8 January. */

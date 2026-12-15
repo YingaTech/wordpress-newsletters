@@ -33,6 +33,28 @@ function ynl_migrate_candidates(): array
         }
     }
 
+    // Two posts on one Sunday means one of their dates is wrong. Both stay out of the batch until one is fixed,
+    // since tidying either would give the page two newsletters for that week.
+    $by_day = [];
+    foreach ($out as $plan) {
+        $by_day[$plan['date']->format('Y-m-d')][] = $plan['post']->post_title;
+    }
+    foreach ($out as &$plan) {
+        $others = array_diff($by_day[$plan['date']->format('Y-m-d')], [$plan['post']->post_title]);
+        if (count($by_day[$plan['date']->format('Y-m-d')]) > 1 && ! $others) {
+            $others = [$plan['post']->post_title]; // two posts with the same title
+        }
+        $done = ynl_existing($plan['date'], $plan['post']->ID);
+        if ($done) {
+            $others[] = $done->post_title;
+        }
+        if ($others) {
+            $plan['clash'] = true;
+            array_unshift($plan['notes'], sprintf(__('Same Sunday as "%s", so it\'s skipped until one of their dates is fixed', 'yinga-newsletters'), implode('", "', $others)));
+        }
+    }
+    unset($plan);
+
     return $out;
 }
 
@@ -72,7 +94,7 @@ function ynl_migrate_plan(WP_Post $p): array
         unset($left[$match]);
     }
 
-    $date = ynl_migrate_date($p);
+    $date = ynl_migrate_date($p, array_column($files, 'url'));
     $notes = [];
     if (count($files) < count($slots)) {
         $notes[] = sprintf(__('Only %1$d of %2$d files found', 'yinga-newsletters'), count($files), count($slots));
@@ -91,11 +113,23 @@ function ynl_migrate_plan(WP_Post $p): array
         $notes[] = sprintf(__('The calendar says "%s"', 'yinga-newsletters'), $suggested);
     }
 
-    return ['post' => $p, 'date' => $date['date'], 'date_from' => $date['from'], 'files' => $files, 'notes' => $notes];
+    if ($date['from'] === 'tag') {
+        foreach ($files as $f) {
+            $named = ynl_migrate_file_date($f['url']);
+            if ($named && $named != $date['date']) {
+                $notes[] = sprintf(__('%1$s says %2$s', 'yinga-newsletters'), basename($f['url']), ynl_date_label($named));
+            }
+        }
+    }
+
+    return ['post' => $p, 'date' => $date['date'], 'date_from' => $date['from'], 'files' => $files, 'notes' => $notes, 'clash' => false];
 }
 
-/** The Sunday from a date tag like "13th December 2026", or else the Sunday on or after the post's date. */
-function ynl_migrate_date(WP_Post $p): array
+/**
+ * The Sunday the post is for: from a date tag like "13th December 2026", else from a file name like
+ * "26th-April-2026.pdf", else the Sunday on or after the post's date.
+ */
+function ynl_migrate_date(WP_Post $p, array $urls = []): array
 {
     foreach (wp_get_post_tags($p->ID) as $tag) {
         $name = preg_replace('/(\d+)(st|nd|rd|th)\b/i', '$1', $tag->name);
@@ -105,10 +139,34 @@ function ynl_migrate_date(WP_Post $p): array
             return ['date' => $d->format('w') === '0' ? $d : $d->modify('next sunday'), 'from' => 'tag'];
         }
     }
+    foreach ($urls as $url) {
+        $d = ynl_migrate_file_date($url);
+        if ($d) {
+            return ['date' => $d, 'from' => 'file name'];
+        }
+    }
     $d = new DateTimeImmutable($p->post_date, wp_timezone());
     $d = $d->setTime(0, 0);
 
     return ['date' => $d->format('w') === '0' ? $d : $d->modify('next sunday'), 'from' => 'post date'];
+}
+
+/**
+ * The Sunday named in a file name, e.g. "26th-April-2026.pdf", "2ndAugust2026.pdf" or
+ * "11th-Sunday-in-Ordinary-Time-14June2026.docx". Null when there's no full day, month and year.
+ */
+function ynl_migrate_file_date(string $url): ?DateTimeImmutable
+{
+    $name = basename((string) parse_url($url, PHP_URL_PATH));
+    if (! preg_match('/(?<!\d)(\d{1,2})(?:st|nd|rd|th)?[-_ .]*(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*[-_ .]*(\d{4})(?!\d)/i', $name, $m)) {
+        return null;
+    }
+    $d = DateTimeImmutable::createFromFormat('!j M Y', "$m[1] " . ucfirst(strtolower($m[2])) . " $m[3]", wp_timezone());
+    if (! $d || (int) $d->format('j') !== (int) $m[1]) {
+        return null; // e.g. 31 June
+    }
+
+    return $d->format('w') === '0' ? $d : $d->modify('next sunday');
 }
 
 function ynl_migrate_one(array $plan, bool $delete_originals): bool|WP_Error
@@ -149,7 +207,8 @@ add_action('admin_post_ynl_migrate', function () {
     $delete = ! empty($_POST['delete_originals']);
     $done = 0;
     $errors = [];
-    foreach (array_slice(ynl_migrate_candidates(), 0, YNL_MIGRATE_BATCH) as $plan) {
+    $ready = array_filter(ynl_migrate_candidates(), fn ($plan) => ! $plan['clash']);
+    foreach (array_slice($ready, 0, YNL_MIGRATE_BATCH) as $plan) {
         $r = ynl_migrate_one($plan, $delete);
         if (is_wp_error($r)) {
             $errors[] = $plan['post']->post_title . ': ' . $r->get_error_message();
@@ -170,6 +229,7 @@ function ynl_migrate_screen(): void
     [$css, $ver] = ynl_asset('assets/admin.css');
     wp_enqueue_style('ynl-admin', $css, [], $ver);
     $plans = ynl_migrate_candidates();
+    $ready = count(array_filter($plans, fn ($plan) => ! $plan['clash']));
     $words = count(array_filter($plans, fn ($p) => array_filter($p['files'], fn ($f) => $f['ext'] !== 'pdf')));
     ?>
     <div class="wrap ynl-admin">
@@ -185,8 +245,12 @@ function ynl_migrate_screen(): void
             <label style="display:block;margin-bottom:10px"><input type="checkbox" name="delete_originals" value="1">
                 <?php echo esc_html(sprintf(_n('Delete the original Word files once they\'re converted (%d post has them).', 'Delete the original Word files once they\'re converted (%d posts have them).', $words, 'yinga-newsletters'), $words) . ' ' . __('Without this they stay in the media library and can still be downloaded by anyone with the link.', 'yinga-newsletters')); ?></label>
             <?php endif; ?>
-            <?php submit_button(sprintf(__('Tidy up the next %d', 'yinga-newsletters'), min(YNL_MIGRATE_BATCH, count($plans))), 'primary', 'submit', false); ?>
-            <span class="ynl-hint" style="margin-left:10px"><?php printf(esc_html(_n('%d to go', '%d to go', count($plans), 'yinga-newsletters')), count($plans)); ?></span>
+            <?php submit_button(sprintf(__('Tidy up the next %d', 'yinga-newsletters'), min(YNL_MIGRATE_BATCH, $ready)), 'primary', 'submit', false, $ready ? [] : ['disabled' => 'disabled']); ?>
+            <span class="ynl-hint" style="margin-left:10px"><?php
+                printf(esc_html(_n('%d to go', '%d to go', $ready, 'yinga-newsletters')), $ready);
+                if (count($plans) > $ready) {
+                    echo esc_html(', ' . sprintf(_n('%d skipped until its date is fixed', '%d skipped until their dates are fixed', count($plans) - $ready, 'yinga-newsletters'), count($plans) - $ready));
+                } ?></span>
         </form>
         <table class="widefat striped ynl-mig">
             <thead><tr><th><?php esc_html_e('Post', 'yinga-newsletters'); ?></th><th><?php esc_html_e('Sunday', 'yinga-newsletters'); ?></th><th><?php esc_html_e('Files', 'yinga-newsletters'); ?></th><th><?php esc_html_e('Worth a look', 'yinga-newsletters'); ?></th></tr></thead>

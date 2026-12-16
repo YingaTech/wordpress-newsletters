@@ -32,7 +32,11 @@ function ynl_suggest(DateTimeImmutable $d, int $editing = 0): array
 
     return [
         // Already a newsletter for this Sunday (e.g. just published): offer to edit it rather than add it twice.
-        'existing' => $dupe ? ['title' => $dupe->post_title, 'url' => admin_url('admin.php?page=ynl-add&post=' . $dupe->ID)] : null,
+        'existing' => $dupe ? [
+            'title' => $dupe->post_title,
+            'date' => ynl_date_label($d),
+            'url' => admin_url('admin.php?page=ynl-add&post=' . $dupe->ID),
+        ] : null,
         'name' => $name,
         'title' => ynl_title($name),
         'season' => YNL_SEASONS[ynl_season($d)] ?? '',
@@ -153,9 +157,9 @@ function ynl_add_screen(): void
                     <p class="ynl-hint"><?php esc_html_e('Change it for a special feast.', 'yinga-newsletters'); ?></p></div>
             </div>
             <div class="notice notice-warning inline ynl-dupe" <?php echo $sug['existing'] ? '' : 'hidden'; ?>><p>
-                <?php esc_html_e('There\'s already a newsletter for this Sunday:', 'yinga-newsletters'); ?>
-                <a class="ynl-dupe-link" href="<?php echo esc_url($sug['existing']['url'] ?? '#'); ?>"><?php echo esc_html($sug['existing']['title'] ?? ''); ?></a>.
-                <?php esc_html_e('Edit that one instead, or check the date.', 'yinga-newsletters'); ?></p></div>
+                <?php printf(esc_html__('A newsletter already exists for %s.', 'yinga-newsletters'), '<strong class="ynl-dupe-date">' . esc_html($sug['existing']['date'] ?? '') . '</strong>'); ?>
+                <a class="ynl-dupe-link" href="<?php echo esc_url($sug['existing']['url'] ?? '#'); ?>"><?php esc_html_e('Edit that newsletter', 'yinga-newsletters'); ?></a>
+            </p></div>
 
             <?php foreach ($slots as $i => $slot) : ?>
             <div class="ynl-f"><label><?php echo esc_html(count($slots) > 1 ? $slot['label'] : __('Newsletter', 'yinga-newsletters')); ?></label>

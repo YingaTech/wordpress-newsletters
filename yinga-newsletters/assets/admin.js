@@ -8,13 +8,23 @@ jQuery(function ($) {
     $title.on('input', function () { $title.attr('data-edited', '1'); $('.ynl-sug').attr('hidden', true); });
 
     // A new date suggests a new title (unless it's been typed over) and the season's photo.
+    var suggestionRequest;
+    var $dupeNotice = $form.find('.ynl-dupe');
     $('#ynl-date').on('change', function () {
-      $.getJSON(ynlAdmin.ajax, { action: 'ynl_suggest', _ajax_nonce: ynlAdmin.nonce, date: this.value, post: $form.find('input[name=post_id]').val() }, function (r) {
-        if (!r || !r.success) return;
+      var input = this;
+      var date = input.value;
+      if (suggestionRequest) suggestionRequest.abort();
+      $dupeNotice.prop('hidden', true);
+      if (!date) return;
+      suggestionRequest = $.getJSON(ynlAdmin.ajax, { action: 'ynl_suggest', _ajax_nonce: ynlAdmin.nonce, date: date, post: $form.find('input[name=post_id]').val() }, function (r) {
+        if (input.value !== date || !r || !r.success) return;
         if (!$title.attr('data-edited')) $title.val(r.data.title);
         var dupe = r.data.existing;
-        $('.ynl-dupe').prop('hidden', !dupe);
-        if (dupe) $('.ynl-dupe-link').attr('href', dupe.url).text(dupe.title);
+        if (dupe) {
+          $dupeNotice.find('.ynl-dupe-date').text(dupe.date);
+          $dupeNotice.find('.ynl-dupe-link').attr('href', dupe.url);
+          $dupeNotice.prop('hidden', false);
+        }
         $('.ynl-season-name').text(r.data.season);
         $('input[name=season_photo]').val(r.data.photo);
         $('.ynl-season .ynl-img').html(r.data.photo_url ? $('<img alt="">').attr('src', r.data.photo_url) : $('<span class="ynl-none">').text(ynlAdmin.noPhoto));

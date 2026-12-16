@@ -124,6 +124,7 @@ function ynl_import_file(array $file, string $label, DateTimeImmutable $date, st
         return new WP_Error('ynl_type', sprintf(__('%s doesn\'t look like a PDF.', 'yinga-newsletters'), $file['name']));
     }
 
+    require_once ABSPATH . 'wp-admin/includes/file.php';
     // e.g. newsletter-2026-12-13.pdf, or douglas-onchan-2026-12-13.pdf for a parish with several
     $name = sanitize_title($label) . '-' . $date->format('Y-m-d') . '.pdf';
     $tmp = wp_tempnam($name);
@@ -131,7 +132,6 @@ function ynl_import_file(array $file, string $label, DateTimeImmutable $date, st
     if ($converted) {
         @unlink($converted);
     }
-    require_once ABSPATH . 'wp-admin/includes/file.php';
     require_once ABSPATH . 'wp-admin/includes/media.php';
     require_once ABSPATH . 'wp-admin/includes/image.php';
     $id = media_handle_sideload(['name' => $name, 'tmp_name' => $tmp], 0, trim($title . ' – ' . $label, ' –'));

@@ -168,7 +168,8 @@ function ynl_migrate_one(array $plan, bool $delete_originals): bool|WP_Error
             return $id;
         }
         $files[] = ['label' => $f['label'], 'id' => $id];
-        if ($delete_originals) {
+        // A Word file another untidied post still links to stays until that post is tidied too.
+        if ($delete_originals && ! ynl_migrate_linked_elsewhere($f['url'], $p->ID)) {
             wp_delete_attachment($f['id'], true);
         }
     }
@@ -177,24 +178,57 @@ function ynl_migrate_one(array $plan, bool $delete_originals): bool|WP_Error
     return is_wp_error($r) ? $r : true;
 }
 
+/** Whether a post or page other than $id links to the file at $url. Revisions don't count. */
+function ynl_migrate_linked_elsewhere(string $url, int $id): bool
+{
+    global $wpdb;
+    $path = (string) parse_url($url, PHP_URL_PATH);
+
+    return (bool) $wpdb->get_var($wpdb->prepare(
+        "SELECT ID FROM {$wpdb->posts} WHERE ID <> %d AND post_type NOT IN ('revision', 'attachment') AND post_status <> 'trash' AND post_content LIKE %s LIMIT 1",
+        $id,
+        '%' . $wpdb->esc_like($path) . '%'
+    ));
+}
+
 add_action('admin_post_ynl_migrate', function () {
     if (! current_user_can('manage_options')) {
         wp_die(esc_html__('Sorry, you are not allowed to do that.', 'yinga-newsletters'), 403);
     }
     check_admin_referer('ynl_migrate');
+    // One batch at a time. A slow batch can outlast the browser's wait and carry on, and a second batch started
+    // then would tidy the same posts again. add_option() fails if the lock is there, so only one request gets it.
+    $lock = 'ynl_migrate_lock';
+    if (! add_option($lock, time(), '', false)) {
+        if (time() - (int) get_option($lock) < 15 * MINUTE_IN_SECONDS) {
+            ynl_notice('warning', esc_html__('A tidy-up is still running. Give it a minute, then reload this page.', 'yinga-newsletters'));
+            wp_safe_redirect(admin_url('admin.php?page=ynl-migrate'));
+            exit;
+        }
+        update_option($lock, time(), false); // left behind by a batch that died
+    }
+    ignore_user_abort(true);
+    if (function_exists('set_time_limit')) {
+        @set_time_limit(0);
+    }
+
     $delete = ! empty($_POST['delete_originals']);
     $done = 0;
     $errors = [];
-    $ready = array_filter(ynl_migrate_candidates(), fn ($plan) => ! $plan['clash']);
-    foreach (array_slice($ready, 0, YNL_MIGRATE_BATCH) as $plan) {
-        $r = ynl_migrate_one($plan, $delete);
-        if (is_wp_error($r)) {
-            $errors[] = $plan['post']->post_title . ': ' . $r->get_error_message();
-            // Mark it so it drops out of the list rather than blocking every batch after it.
-            update_post_meta($plan['post']->ID, '_ynl_migrate_error', $r->get_error_message());
-        } else {
-            $done++;
+    try {
+        $ready = array_filter(ynl_migrate_candidates(), fn ($plan) => ! $plan['clash']);
+        foreach (array_slice($ready, 0, YNL_MIGRATE_BATCH) as $plan) {
+            $r = ynl_migrate_one($plan, $delete);
+            if (is_wp_error($r)) {
+                $errors[] = $plan['post']->post_title . ': ' . $r->get_error_message();
+                // Mark it so it drops out of the list rather than blocking every batch after it.
+                update_post_meta($plan['post']->ID, '_ynl_migrate_error', $r->get_error_message());
+            } else {
+                $done++;
+            }
         }
+    } finally {
+        delete_option($lock);
     }
     ynl_notice($errors ? 'warning' : 'success', esc_html(sprintf(_n('Tidied %d newsletter.', 'Tidied %d newsletters.', $done, 'yinga-newsletters'), $done))
         . ($errors ? '<br>' . implode('<br>', array_map('esc_html', $errors)) : ''));

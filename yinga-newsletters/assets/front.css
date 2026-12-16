@@ -35,7 +35,7 @@
 .ynl-tabs { display: flex; gap: 4px; padding: 10px 12px 0; background: #fff; overflow-x: auto; }
 .ynl .ynl-tab { border: 1px solid var(--ynl-line); border-bottom: 0; background: #f3f4f8; color: var(--ynl-ink); border-radius: 10px 10px 0 0; padding: 10px 16px; font: inherit; font-weight: 600; font-size: 15px; cursor: pointer; white-space: nowrap; }
 .ynl .ynl-tab[aria-selected="true"] { background: var(--ynl-accent); border-color: var(--ynl-accent); color: #fff; }
-.ynl-bar { position: sticky; top: 0; z-index: 2; display: flex; align-items: center; justify-content: space-between; background: #fff; border-bottom: 1px solid var(--ynl-line); padding: 10px 16px; font-size: 14.5px; color: var(--ynl-muted); }
+.ynl-bar { position: sticky; top: var(--ynl-top, 0px); z-index: 2; display: flex; align-items: center; justify-content: space-between; background: #fff; border-bottom: 1px solid var(--ynl-line); padding: 10px 16px; font-size: 14.5px; color: var(--ynl-muted); }
 .ynl-tools { display: flex; gap: 8px; align-items: center; }
 /* Themes style every button, often with very specific selectors (Hestia's has four :not()s), turning these
    white-on-white with a glow on hover and tap. The colours, background, shadow and case are !important so the
@@ -126,7 +126,4 @@
 .ynl-classic-theme .ynl-main { background: #fff; }
 .ynl-theme-hestia .ynl-main { padding-top: 100px; }
 @media (max-width: 991px) { .ynl-theme-hestia .ynl-main { padding-top: 70px; } }
-/* The viewer's toolbar sticks just under Hestia's navbar, which is 70px once the page has scrolled. */
-.ynl-theme-hestia .ynl-bar { top: 70px; }
-@media (min-width: 783px) { .admin-bar.ynl-theme-hestia .ynl-bar { top: 102px; } }
 .ynl-theme-hestia .ynl h1, .ynl-theme-hestia .ynl h2 { font-weight: 400; }

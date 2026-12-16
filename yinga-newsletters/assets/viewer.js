@@ -176,6 +176,38 @@ async function setup(viewer) {
       window.open(files[state.file].url, '_blank', 'noopener');
     }
   });
+  // The toolbar sticks just under whatever the theme keeps fixed at the top of the screen (a navbar, the admin
+  // bar), measured as the page scrolls: some headers only become fixed part way down, some only on big screens.
+  let topQueued = false;
+  function stickBelowHeader() {
+    topQueued = false;
+    // Bars can stack (the admin bar, then the navbar under it), so look again just below each one found.
+    let bottom = 0;
+    for (let probe = 0; probe < 4; probe++) {
+      let next = bottom;
+      for (const x of [8, window.innerWidth / 2, window.innerWidth - 8]) {
+        for (const el of document.elementsFromPoint(x, bottom + 2)) {
+          if (viewer.contains(el)) continue;
+          for (let e = el; e && e !== document.body && e !== document.documentElement; e = e.parentElement) {
+            const pos = getComputedStyle(e).position;
+            if (pos === 'fixed' || pos === 'sticky') {
+              const r = e.getBoundingClientRect();
+              if (r.top <= bottom + 2 && r.bottom < window.innerHeight / 3) next = Math.max(next, r.bottom);
+              break;
+            }
+          }
+        }
+      }
+      if (next <= bottom) break;
+      bottom = next;
+    }
+    viewer.style.setProperty('--ynl-top', Math.round(bottom) + 'px');
+  }
+  const queueTop = () => { if (!topQueued) { topQueued = true; requestAnimationFrame(stickBelowHeader); } };
+  window.addEventListener('scroll', queueTop, { passive: true });
+  window.addEventListener('resize', queueTop);
+  stickBelowHeader();
+
   const fullBtn = viewer.querySelector('.ynl-full');
   document.addEventListener('fullscreenchange', () => {
     fullBtn.setAttribute('aria-label', document.fullscreenElement === viewer ? 'Exit full screen' : 'Full screen');

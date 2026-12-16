@@ -87,6 +87,12 @@ add_action('admin_post_ynl_settings', function () {
         'per_page' => absint($in['per_page'] ?? 12),
         'schedule_time' => sanitize_text_field($in['schedule_time'] ?? '08:00'),
     ]);
+    // On a block theme the list page uses the plugin's full-width template, so the theme's own page title banner
+    // doesn't sit above the list's heading. Only if the page is on the default template, not one picked by hand.
+    $list = ynl_settings()['list_page'];
+    if ($list && wp_is_block_theme() && in_array(get_page_template_slug($list), ['', 'default'], true)) {
+        update_post_meta($list, '_wp_page_template', 'ynl-newsletter-list');
+    }
     wp_safe_redirect(add_query_arg(['page' => 'ynl-settings', 'saved' => 1], admin_url('admin.php')));
     exit;
 });

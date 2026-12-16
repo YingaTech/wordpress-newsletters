@@ -18,11 +18,11 @@
 /* Title band */
 .ynl-band { background: var(--ynl-band); border-bottom: 1px solid var(--ynl-band-line); }
 .ynl-band > .ynl-in { display: flex; align-items: center; justify-content: space-between; gap: 40px; padding-top: 40px; padding-bottom: 40px; }
-.ynl-crumb { display: inline-block; font-size: 15px; font-weight: 600; margin-bottom: 10px; text-decoration: none; }
+.ynl-crumb { display: inline-block; font-size: 15px; font-weight: 600; margin-bottom: 10px; text-decoration: none !important; }
 .ynl .ynl-title { font-size: 44px; line-height: 1.15; }
 .ynl-date { font-size: 18px; color: var(--ynl-muted); margin: 8px 0 0; }
 .ynl-btns { display: flex; gap: 12px; margin-top: 22px; flex-wrap: wrap; }
-.ynl .ynl-btn { display: inline-flex; align-items: center; gap: 8px; border-radius: 999px; padding: 12px 22px; font-weight: 700; font-size: 15px; line-height: 1.2; text-decoration: none; }
+.ynl .ynl-btn { display: inline-flex; align-items: center; gap: 8px; border-radius: 999px; padding: 12px 22px; font-weight: 700; font-size: 15px; line-height: 1.2; text-decoration: none !important; }
 .ynl .ynl-btn-pri { background: var(--ynl-accent); color: #fff; }
 .ynl .ynl-btn-pri::before { content: "⬇"; }
 .ynl .ynl-btn-pri:hover, .ynl .ynl-btn-pri:focus { color: #fff; filter: brightness(1.08); }
@@ -62,15 +62,15 @@
 
 /* Previous / next and earlier weeks */
 .ynl-pn { display: flex; justify-content: space-between; gap: 16px; margin-top: 28px; font-weight: 600; font-size: 15.5px; }
-.ynl-pn a { text-decoration: none; }
+.ynl-pn a { text-decoration: none !important; }
 .ynl-sect { margin: 56px auto 0; }
 .ynl-sh { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 20px; }
 .ynl .ynl-sh h2 { font-size: 30px; }
-.ynl-sh a { font-weight: 600; font-size: 15px; text-decoration: none; }
+.ynl-sh a { font-weight: 600; font-size: 15px; text-decoration: none !important; }
 
 /* Cards, shared with the list page */
 .ynl-cards { display: grid; grid-template-columns: repeat(4, 1fr); gap: 22px; }
-.ynl .ynl-card { position: relative; display: block; border: 1px solid var(--ynl-line); border-radius: 12px; overflow: hidden; background: #fff; text-decoration: none; transition: box-shadow .15s; }
+.ynl .ynl-card { position: relative; display: block; border: 1px solid var(--ynl-line); border-radius: 12px; overflow: hidden; background: #fff; text-decoration: none !important; transition: box-shadow .15s; }
 .ynl .ynl-card:hover { box-shadow: 0 4px 16px rgba(40, 50, 90, .12); }
 .ynl-card img, .ynl-noimg { width: 100%; height: 180px; object-fit: cover; display: block; background: var(--ynl-band); }
 .ynl-card-tx { display: block; padding: 14px 16px 16px; }
@@ -83,7 +83,7 @@
 .ynl-band-slim > .ynl-in { padding-top: 36px; padding-bottom: 36px; }
 .ynl .ynl-month { font-size: 22px; margin: 40px 0 16px; padding-bottom: 10px; border-bottom: 1px solid var(--ynl-line); }
 .ynl-pager { display: flex; gap: 8px; justify-content: center; margin: 44px 0 0; }
-.ynl-pager .page-numbers { min-width: 42px; height: 42px; display: inline-flex; align-items: center; justify-content: center; border: 1px solid #d9dce6; border-radius: 10px; font-weight: 700; text-decoration: none; padding: 0 10px; }
+.ynl-pager .page-numbers { min-width: 42px; height: 42px; display: inline-flex; align-items: center; justify-content: center; border: 1px solid #d9dce6; border-radius: 10px; font-weight: 700; text-decoration: none !important; padding: 0 10px; }
 .ynl-pager .current { background: var(--ynl-accent); color: #fff; border-color: var(--ynl-accent); }
 .ynl-pager .dots { border: 0; }
 .ynl-empty { margin: 40px 0; }

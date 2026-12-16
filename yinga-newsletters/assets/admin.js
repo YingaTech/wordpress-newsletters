@@ -22,22 +22,54 @@ jQuery(function ($) {
     });
 
     // File boxes show the chosen file's name, and accept a dropped file.
-    $form.find('.ynl-drop').each(function () {
-      var $drop = $(this), input = $drop.find('input[type=file]')[0];
-      $(input).on('change', function () {
-        var f = input.files[0];
-        if (!f) return;
-        $drop.find('.ynl-fname').text(f.name);
-        $drop.find('.ynl-ic').text(/\.pdf$/i.test(f.name) ? 'PDF' : 'DOC');
-        $drop.addClass('has-file');
-      });
-      $drop.on('dragover', function (e) { e.preventDefault(); $drop.addClass('is-over'); });
-      $drop.on('dragleave drop', function () { $drop.removeClass('is-over'); });
-      $drop.on('drop', function (e) {
+    $form.on('change', '.ynl-drop input[type=file]', function () {
+      var file = this.files[0];
+      if (!file) return;
+      this.setCustomValidity('');
+      var $drop = $(this).closest('.ynl-drop');
+      $drop.find('.ynl-fname').text(file.name);
+      $drop.find('.ynl-ic').text(/\.pdf$/i.test(file.name) ? 'PDF' : 'DOC');
+      $drop.addClass('has-file');
+    }).on('dragover', '.ynl-drop', function (e) {
+      e.preventDefault();
+      $(this).addClass('is-over');
+    }).on('dragleave drop', '.ynl-drop', function (e) {
+      $(this).removeClass('is-over');
+      if (e.type === 'drop') {
         e.preventDefault();
         var dt = e.originalEvent.dataTransfer;
-        if (dt && dt.files.length) { input.files = dt.files; $(input).trigger('change'); }
+        if (dt && dt.files.length === 1) {
+          var input = $(this).find('input[type=file]')[0];
+          input.files = dt.files;
+          $(input).trigger('change');
+        }
+      }
+    });
+
+    var extraIndex = $form.find('.ynl-extra').length;
+    $form.on('click', '.ynl-extra-add', function () {
+      var markup = $('#ynl-extra-template').html().replace(/__INDEX__/g, String(extraIndex++));
+      $(markup).appendTo($form.find('.ynl-extra-list')).find('input[type=text]').trigger('focus');
+    }).on('click', '.ynl-extra-remove', function () {
+      var $row = $(this).closest('.ynl-extra');
+      var $next = $row.next('.ynl-extra').find('input[type=text]');
+      var $previous = $row.prev('.ynl-extra').find('input[type=text]');
+      $row.remove();
+      ($next.length ? $next : $previous.length ? $previous : $form.find('.ynl-extra-add')).trigger('focus');
+    }).on('click', '.ynl-extra-media', function () {
+      var $row = $(this).closest('.ynl-extra');
+      var frame = wp.media({ title: ynlAdmin.choosePdf, library: { type: 'application/pdf' }, multiple: false, button: { text: ynlAdmin.usePdf } });
+      frame.on('select', function () {
+        var pdf = frame.state().get('selection').first().toJSON();
+        $row.find('.ynl-extra-id').val(pdf.id);
+        var input = $row.find('input[type=file]')[0];
+        input.value = '';
+        input.setCustomValidity('');
+        $row.find('.ynl-drop').addClass('has-file');
+        $row.find('.ynl-fname').text(pdf.filename);
+        $row.find('.ynl-ic').text('PDF');
       });
+      frame.open();
     });
 
     // "Choose a different photo…" opens the media library.
@@ -58,6 +90,15 @@ jQuery(function ($) {
     });
 
     $form.on('submit', function (e) {
+      var missing = $form.find('.ynl-extra').filter(function () {
+        return !Number($(this).find('.ynl-extra-id').val()) && !$(this).find('input[type=file]')[0].files.length;
+      }).find('input[type=file]')[0];
+      if (missing) {
+        e.preventDefault();
+        missing.setCustomValidity(ynlAdmin.needFile);
+        missing.reportValidity();
+        return;
+      }
       // Disabled buttons aren't submitted, so carry the pressed one's value over before disabling them.
       var b = e.originalEvent && e.originalEvent.submitter;
       if (b && b.name === 'when') $('<input type="hidden" name="when">').val(b.value).appendTo($form);

@@ -127,13 +127,18 @@ function ynl_render_newsletter($attrs, $content, $block): string
         return '';
     }
     $d = ynl_date($post);
-    $files = ynl_files($post);
+    $parish_files = ynl_files($post);
+    $files = array_merge($parish_files, ynl_files($post, YNL_META_EXTRAS));
     $s = ynl_settings();
     $list = $s['list_page'] ? get_permalink($s['list_page']) : '';
     $prev = ynl_adjacent($post, -1);
     $next = ynl_adjacent($post, 1);
     $photo = get_the_post_thumbnail($post, 'large', ['class' => 'ynl-band-photo', 'alt' => '']);
     $several = count($files) > 1;
+    $viewer_files = [];
+    foreach ($files as $i => $file) {
+        $viewer_files[] = ['label' => $file['label'], 'url' => $file['url'], 'split' => $i < count($parish_files) ? $s['split'] : 'off'];
+    }
 
     ob_start();
     ?>
@@ -145,7 +150,7 @@ function ynl_render_newsletter($attrs, $content, $block): string
                 <p class="ynl-date"><?php printf(esc_html__('Weekend of Sunday %s', 'yinga-newsletters'), esc_html(ynl_date_label($d))); ?></p>
                 <div class="ynl-btns">
                     <?php foreach ($files as $f) : ?>
-                    <a class="ynl-btn ynl-btn-pri" href="<?php echo esc_url($f['url']); ?>" download><?php echo $several
+                    <a class="ynl-btn ynl-btn-pri" href="<?php echo esc_url($f['url']); ?>" download><?php echo $several || ! $parish_files
                         ? sprintf(esc_html__('Download %s', 'yinga-newsletters'), esc_html($f['label']))
                         : esc_html__('Download PDF', 'yinga-newsletters'); ?></a>
                     <?php endforeach; ?>
@@ -158,7 +163,7 @@ function ynl_render_newsletter($attrs, $content, $block): string
             <?php if ($files) : ?>
             <div class="ynl-viewer" data-split="<?php echo esc_attr($s['split']); ?>"
                  data-pdfjs="<?php echo esc_url(YNL_URL . 'assets/pdfjs/'); ?>"
-                 data-files="<?php echo esc_attr(wp_json_encode(array_map(fn ($f) => ['label' => $f['label'], 'url' => $f['url']], $files))); ?>">
+                 data-files="<?php echo esc_attr(wp_json_encode($viewer_files)); ?>">
                 <?php if ($several) : ?>
                 <div class="ynl-tabs" role="tablist"><?php foreach ($files as $i => $f) : ?>
                     <button type="button" role="tab" class="ynl-tab" aria-selected="<?php echo $i ? 'false' : 'true'; ?>" data-i="<?php echo esc_attr((string) $i); ?>"><?php echo esc_html($f['label']); ?></button>

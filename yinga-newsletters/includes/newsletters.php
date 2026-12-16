@@ -29,11 +29,14 @@ function ynl_date_label(DateTimeImmutable $d): string
 }
 
 /** The newsletter's PDFs that still exist, as [['label' => ..., 'id' => ..., 'url' => ...]]. */
-function ynl_files($post = null): array
+function ynl_files($post = null, string $key = YNL_META_FILES): array
 {
     $post = get_post($post);
+    if (! $post) {
+        return [];
+    }
     $out = [];
-    foreach ((array) get_post_meta($post->ID, YNL_META_FILES, true) as $f) {
+    foreach ((array) get_post_meta($post->ID, $key, true) as $f) {
         $id = absint($f['id'] ?? 0);
         $url = $id ? wp_get_attachment_url($id) : '';
         if ($url) {
@@ -103,7 +106,7 @@ function ynl_adjacent($post, int $dir): ?WP_Post
 /**
  * Create or update a newsletter.
  *
- * @param array{post_id?:int, date:DateTimeImmutable, title:string, files:array, photo:int, when:string} $a
+ * @param array{post_id?:int, date:DateTimeImmutable, title:string, files:array, extras?:array, photo:int, when:string} $a
  *   files: [['label' => ..., 'id' => attachment ID]]; when: 'now', 'saturday' or 'draft'.
  */
 function ynl_save_newsletter(array $a): int|WP_Error
@@ -149,7 +152,14 @@ function ynl_save_newsletter(array $a): int|WP_Error
     if (! empty($a['photo'])) {
         set_post_thumbnail($id, (int) $a['photo']);
     }
-    foreach ($a['files'] as $f) {
+    if (isset($a['extras'])) {
+        if ($a['extras']) {
+            update_post_meta($id, YNL_META_EXTRAS, wp_slash($a['extras']));
+        } else {
+            delete_post_meta($id, YNL_META_EXTRAS);
+        }
+    }
+    foreach (array_merge($a['files'], $a['extras'] ?? []) as $f) {
         // Attach the PDFs to the post, so the media library shows where they're used.
         if ((int) wp_get_post_parent_id($f['id']) === 0) {
             wp_update_post(['ID' => (int) $f['id'], 'post_parent' => $id]);

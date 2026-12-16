@@ -65,7 +65,7 @@ async function setup(viewer) {
 
   // What to show, in order: whole pages, or half pages when splitting applies.
   function plan() {
-    const split = viewer.dataset.split;
+    const split = files[state.file].split ?? viewer.dataset.split;
     const n = state.sizes.length;
     const allWide = state.sizes.every((s) => s.w > s.h * 1.2);
     if (split === 'off' || !allWide || pagesEl.clientWidth >= SMALL) {

@@ -51,6 +51,8 @@
 .ynl .ynl-tab, .ynl .ynl-tab:focus, .ynl .ynl-tab:active { background: #f3f4f8 !important; color: var(--ynl-ink) !important; }
 .ynl .ynl-tab:hover { background: #e8eaf2 !important; color: var(--ynl-ink) !important; }
 .ynl .ynl-tab[aria-selected="true"], .ynl .ynl-tab[aria-selected="true"]:hover, .ynl .ynl-tab[aria-selected="true"]:focus { background: var(--ynl-accent) !important; color: #fff !important; }
+.ynl .ynl-tab:focus-visible { outline: 2px solid var(--ynl-accent); outline-offset: -4px; }
+.ynl .ynl-tab[aria-selected="true"]:focus-visible { outline-color: #fff; }
 .ynl-zoom-val { min-width: 44px; text-align: center; }
 /* Pages are centred with auto margins rather than align-items: a centred flex item wider than its box spills
    off the left edge, where it can't be scrolled to, so zooming in hid the left of the page. */
@@ -94,9 +96,8 @@
   .ynl-band-photo { width: 260px; height: 170px; }
 }
 @media (max-width: 600px) {
-  /* Every church's tab stays in view on a phone: equal columns, names wrap, no sideways scrolling. */
-  .ynl-tabs { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); overflow: visible; padding: 8px 8px 0; }
-  .ynl .ynl-tab { white-space: normal; font-size: 13.5px; line-height: 1.25; padding: 8px 6px; text-align: center; }
+  .ynl-tabs { display: flex; flex-wrap: wrap; overflow: visible; padding: 8px 8px 0; }
+  .ynl .ynl-tab { flex: 1 1 6rem; min-width: 0; white-space: normal; overflow-wrap: anywhere; font-size: 13.5px; line-height: 1.25; padding: 8px 6px; text-align: center; }
   .ynl-in { padding: 0 16px; }
   .ynl-band > .ynl-in { display: block; padding-top: 22px; padding-bottom: 24px; }
   .ynl .ynl-title { font-size: 30px; }

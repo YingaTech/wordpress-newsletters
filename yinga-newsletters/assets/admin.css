@@ -13,6 +13,11 @@
 .ynl-admin .ynl-drop input[type=file] { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
 .ynl-admin .ynl-ic { flex: none; width: 44px; height: 52px; background: #d63638; color: #fff; font-weight: 700; font-size: 12px; display: flex; align-items: flex-end; justify-content: center; padding-bottom: 6px; border-radius: 4px; box-sizing: border-box; }
 .ynl-admin .ynl-drop b { display: block; }
+.ynl-admin .ynl-extras legend { font-size: 14px; font-weight: 600; margin-bottom: 8px; }
+.ynl-admin .ynl-extra { border: 1px solid #dcdcde; border-radius: 6px; padding: 12px; margin-bottom: 12px; }
+.ynl-admin .ynl-extra .ynl-drop { margin: 8px 0; }
+.ynl-admin .ynl-extra-media { margin-right: 10px; }
+.ynl-admin .ynl-extra-remove { cursor: pointer; }
 .ynl-admin .ynl-photos { display: flex; gap: 12px; flex-wrap: wrap; }
 .ynl-admin .ynl-ph { position: relative; width: 160px; border: 2px solid #dcdcde; border-radius: 6px; overflow: hidden; background: #fff; font-size: 12.5px; cursor: pointer; font-weight: 400; }
 .ynl-admin .ynl-ph input[type=radio] { position: absolute; top: 8px; left: 8px; z-index: 1; margin: 0; }

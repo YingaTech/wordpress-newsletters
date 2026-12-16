@@ -62,6 +62,54 @@ add_action('wp_ajax_ynl_suggest', function () {
     $d ? wp_send_json_success(ynl_suggest($d, absint($_GET['post'] ?? 0))) : wp_send_json_error();
 });
 
+/** Match older newsletters by parish name, including weeks with missing files. */
+function ynl_admin_slots($post): array
+{
+    $files = $post ? ynl_files($post) : [];
+    $slots = [];
+    foreach (ynl_settings()['slots'] as $label) {
+        $i = array_search($label, array_column($files, 'label'), true);
+        $slots[] = ['label' => $label, 'id' => $i === false ? 0 : $files[$i]['id']];
+        if ($i !== false) {
+            array_splice($files, $i, 1);
+        }
+    }
+
+    return array_merge($slots, $files);
+}
+
+function ynl_file_input(string $name, string $accept, int $id = 0, bool $required = false): void
+{
+    ?>
+    <label class="ynl-drop">
+        <input type="file" name="<?php echo esc_attr($name); ?>" accept="<?php echo esc_attr($accept); ?>" <?php echo $required ? 'required' : ''; ?>>
+        <span class="ynl-ic">PDF</span>
+        <span><b class="ynl-fname"><?php echo $id ? esc_html(wp_basename((string) get_attached_file($id))) : esc_html__('Choose the file, or drop it here', 'yinga-newsletters'); ?></b>
+        <span class="ynl-hint"><?php echo ynl_can_convert()
+            ? esc_html__('PDF or Word. Word files are turned into a PDF automatically.', 'yinga-newsletters')
+            : esc_html__('PDF only on this server.', 'yinga-newsletters'); ?></span></span>
+    </label>
+    <?php
+}
+
+function ynl_extra_field(string $index, string $accept, array $file = []): void
+{
+    $base = "ynl_extra[$index]";
+    $id = $file['id'] ?? 0;
+    ?>
+    <div class="ynl-f ynl-extra">
+        <label for="ynl-extra-<?php echo esc_attr($index); ?>"><?php esc_html_e('Tab name', 'yinga-newsletters'); ?></label>
+        <input id="ynl-extra-<?php echo esc_attr($index); ?>" type="text" name="<?php echo esc_attr($base . '[label]'); ?>" value="<?php echo esc_attr($file['label'] ?? ''); ?>" required>
+        <input type="hidden" class="ynl-extra-id" name="<?php echo esc_attr($base . '[id]'); ?>" value="<?php echo esc_attr((string) $id); ?>">
+        <?php ynl_file_input("ynl_extra_file[$index]", $accept, $id); ?>
+        <?php if (current_user_can('upload_files')) : ?>
+            <button class="button ynl-extra-media" type="button"><?php esc_html_e('Choose PDF from Media Library', 'yinga-newsletters'); ?></button>
+        <?php endif; ?>
+        <button class="button-link-delete ynl-extra-remove" type="button"><?php esc_html_e('Remove extra file', 'yinga-newsletters'); ?></button>
+    </div>
+    <?php
+}
+
 function ynl_add_screen(): void
 {
     $s = ynl_settings();
@@ -69,14 +117,22 @@ function ynl_add_screen(): void
     $editing = $post && ynl_is_newsletter($post) && current_user_can('edit_post', $post->ID);
     $date = $editing ? ynl_date($post) : ynl_next_sunday();
     $sug = ynl_suggest($date, $editing ? $post->ID : 0);
-    $files = $editing ? ynl_files($post) : [];
+    $slots = ynl_admin_slots($editing ? $post : null);
+    $extras = $editing ? ynl_files($post, YNL_META_EXTRAS) : [];
     $last = ynl_last_photo($editing ? $post->ID : 0);
     $current = $editing ? (int) get_post_thumbnail_id($post) : 0;
 
     wp_enqueue_media();
     [$js, $ver] = ynl_asset('assets/admin.js');
     wp_enqueue_script('ynl-admin', $js, ['jquery'], $ver, true);
-    wp_localize_script('ynl-admin', 'ynlAdmin', ['ajax' => admin_url('admin-ajax.php'), 'nonce' => wp_create_nonce('ynl_add'), 'noPhoto' => __('None set yet, so last week\'s is used. Add some in Settings.', 'yinga-newsletters')]);
+    wp_localize_script('ynl-admin', 'ynlAdmin', [
+        'ajax' => admin_url('admin-ajax.php'),
+        'nonce' => wp_create_nonce('ynl_add'),
+        'noPhoto' => __('None set yet, so last week\'s is used. Add some in Settings.', 'yinga-newsletters'),
+        'choosePdf' => __('Choose a PDF', 'yinga-newsletters'),
+        'usePdf' => __('Use this PDF', 'yinga-newsletters'),
+        'needFile' => __('Upload a file or choose a PDF from the Media Library.', 'yinga-newsletters'),
+    ]);
     [$css, $cver] = ynl_asset('assets/admin.css');
     wp_enqueue_style('ynl-admin', $css, [], $cver);
     $accept = '.pdf' . (ynl_can_convert() ? ',.' . implode(',.', YNL_CONVERTIBLE) : '');
@@ -101,20 +157,22 @@ function ynl_add_screen(): void
                 <a class="ynl-dupe-link" href="<?php echo esc_url($sug['existing']['url'] ?? '#'); ?>"><?php echo esc_html($sug['existing']['title'] ?? ''); ?></a>.
                 <?php esc_html_e('Edit that one instead, or check the date.', 'yinga-newsletters'); ?></p></div>
 
-            <?php foreach ($s['slots'] as $i => $label) : $have = $files[$i] ?? null; ?>
-            <div class="ynl-f"><label><?php echo esc_html(count($s['slots']) > 1 ? $label : __('Newsletter', 'yinga-newsletters')); ?></label>
-                <label class="ynl-drop">
-                    <input type="file" name="ynl_file[<?php echo esc_attr((string) $i); ?>]" accept="<?php echo esc_attr($accept); ?>" <?php echo $have ? '' : 'required'; ?>>
-                    <span class="ynl-ic">PDF</span>
-                    <span><b class="ynl-fname"><?php echo $have ? esc_html(basename((string) get_attached_file($have['id']))) : esc_html__('Choose the file, or drop it here', 'yinga-newsletters'); ?></b>
-                    <span class="ynl-hint"><?php echo ynl_can_convert()
-                        ? esc_html__('PDF or Word. Word files are turned into a PDF automatically.', 'yinga-newsletters')
-                        : esc_html__('PDF only on this server.', 'yinga-newsletters');
-                    echo $have ? ' ' . esc_html__('Leave it to keep the current file.', 'yinga-newsletters') : ''; ?></span></span>
-                </label>
-                <input type="hidden" name="ynl_keep[<?php echo esc_attr((string) $i); ?>]" value="<?php echo esc_attr($have ? (string) $have['id'] : ''); ?>">
+            <?php foreach ($slots as $i => $slot) : ?>
+            <div class="ynl-f"><label><?php echo esc_html(count($slots) > 1 ? $slot['label'] : __('Newsletter', 'yinga-newsletters')); ?></label>
+                <?php ynl_file_input("ynl_file[$i]", $accept, $slot['id'], ! $editing); ?>
             </div>
             <?php endforeach; ?>
+
+            <fieldset class="ynl-f ynl-extras">
+                <legend><?php esc_html_e('Also this week', 'yinga-newsletters'); ?></legend>
+                <div class="ynl-extra-list">
+                    <?php foreach ($extras as $i => $file) { ynl_extra_field((string) $i, $accept, $file); } ?>
+                </div>
+                <?php if (current_user_can('upload_files')) : ?>
+                    <button class="button ynl-extra-add" type="button"><?php esc_html_e('Add extra file', 'yinga-newsletters'); ?></button>
+                    <template id="ynl-extra-template"><?php ynl_extra_field('__INDEX__', $accept); ?></template>
+                <?php endif; ?>
+            </fieldset>
 
             <div class="ynl-f"><label><?php esc_html_e('Photo', 'yinga-newsletters'); ?></label>
                 <div class="ynl-photos">
@@ -136,6 +194,7 @@ function ynl_add_screen(): void
                 <input type="hidden" name="current_photo" value="<?php echo esc_attr((string) $current); ?>">
                 <input type="hidden" name="last_photo" value="<?php echo esc_attr((string) $last); ?>">
             </div>
+            <input type="hidden" name="ynl_extras_present" value="1">
 
             <div class="ynl-btns">
                 <?php if ($editing) : ?>
@@ -168,14 +227,34 @@ function ynl_notice(string $type, string $html): void
     set_transient('ynl_notice_' . get_current_user_id(), ['type' => $type, 'html' => $html], 120);
 }
 
+/** Returns the new attachment ID, or zero when the file field was empty. */
+function ynl_admin_upload(string $field, int $index, string $label, DateTimeImmutable $date, string $title): int|WP_Error
+{
+    $error = $_FILES[$field]['error'][$index] ?? UPLOAD_ERR_NO_FILE;
+    if ($error === UPLOAD_ERR_NO_FILE) {
+        return 0;
+    }
+    $name = $_FILES[$field]['name'][$index] ?? '';
+    $tmp = $_FILES[$field]['tmp_name'][$index] ?? '';
+    if (! current_user_can('upload_files') || $error !== UPLOAD_ERR_OK || ! is_string($tmp) || ! is_uploaded_file($tmp)) {
+        return new WP_Error('ynl_upload', sprintf(__('Could not upload the file for %s.', 'yinga-newsletters'), $label));
+    }
+
+    return ynl_import_file(['name' => $name, 'tmp_name' => $tmp], $label, $date, $title);
+}
+
 add_action('admin_post_ynl_save', function () {
     check_admin_referer('ynl_add');
     $post_id = absint($_POST['post_id'] ?? 0);
-    if (! current_user_can($post_id ? 'edit_post' : 'publish_posts', $post_id ?: null)) {
+    if ($post_id ? (! ynl_is_newsletter($post_id) || ! current_user_can('edit_post', $post_id)) : ! current_user_can('publish_posts')) {
         wp_die(esc_html__('Sorry, you are not allowed to do that.', 'yinga-newsletters'), 403);
     }
     $back = admin_url('admin.php?page=ynl-add' . ($post_id ? '&post=' . $post_id : ''));
-    $fail = function (string $msg) use ($back) {
+    $imported = [];
+    $fail = function (string $msg) use ($back, &$imported) {
+        foreach ($imported as $id) {
+            wp_delete_attachment($id, true);
+        }
         ynl_notice('error', esc_html($msg));
         wp_safe_redirect($back);
         exit;
@@ -187,29 +266,47 @@ add_action('admin_post_ynl_save', function () {
         $fail(__('Please give the newsletter a date and a title.', 'yinga-newsletters'));
     }
 
-    $files = [];
-    foreach (ynl_settings()['slots'] as $i => $label) {
-        $up = [
-            'name' => $_FILES['ynl_file']['name'][$i] ?? '',
-            'tmp_name' => $_FILES['ynl_file']['tmp_name'][$i] ?? '',
-            'error' => $_FILES['ynl_file']['error'][$i] ?? UPLOAD_ERR_NO_FILE,
-        ];
-        if ($up['error'] === UPLOAD_ERR_NO_FILE) {
-            $keep = absint($_POST['ynl_keep'][$i] ?? 0);
-            if (! $keep) {
-                $fail(sprintf(__('Please choose the file for %s.', 'yinga-newsletters'), $label));
-            }
-            $files[] = ['label' => $label, 'id' => $keep];
-            continue;
-        }
-        if ($up['error'] !== UPLOAD_ERR_OK || ! is_uploaded_file($up['tmp_name'])) {
-            $fail(sprintf(__('%s didn\'t upload. It may be too big.', 'yinga-newsletters'), $up['name'] ?: $label));
-        }
-        $id = ynl_import_file($up, $label, $date, $title);
+    $upload = function (string $field, int $i, string $label) use ($date, $title, $fail, &$imported): int {
+        $id = ynl_admin_upload($field, $i, $label, $date, $title);
         if (is_wp_error($id)) {
             $fail($id->get_error_message());
         }
-        $files[] = ['label' => $label, 'id' => $id];
+        if ($id) {
+            $imported[] = $id;
+        }
+
+        return $id;
+    };
+
+    $files = [];
+    foreach (ynl_admin_slots($post_id ?: null) as $i => $slot) {
+        $id = $upload('ynl_file', $i, $slot['label']) ?: $slot['id'];
+        if ($id) {
+            $files[] = ['label' => $slot['label'], 'id' => $id];
+        } elseif (! $post_id) {
+            $fail(sprintf(__('Please choose the file for %s.', 'yinga-newsletters'), $slot['label']));
+        }
+    }
+    if (! $files) {
+        $fail(__('Please keep or upload at least one parish newsletter.', 'yinga-newsletters'));
+    }
+
+    $extras = [];
+    $saved_ids = $post_id ? array_column(ynl_files($post_id, YNL_META_EXTRAS), 'id') : [];
+    foreach ((array) ($_POST['ynl_extra'] ?? []) as $i => $row) {
+        $label = sanitize_text_field(wp_unslash($row['label'] ?? ''));
+        if (! is_int($i) || $i < 0 || $label === '') {
+            $fail(__('Give each extra file a tab name.', 'yinga-newsletters'));
+        }
+        $id = $upload('ynl_extra_file', $i, $label);
+        if (! $id) {
+            $id = absint($row['id'] ?? 0);
+            $can_select = $id && current_user_can('upload_files') && current_user_can('read_post', $id);
+            if ((! $can_select && ! in_array($id, $saved_ids, true)) || get_post_mime_type($id) !== 'application/pdf' || ! wp_get_attachment_url($id)) {
+                $fail(sprintf(__('Upload a file for %s or choose a PDF from the Media Library.', 'yinga-newsletters'), $label));
+            }
+        }
+        $extras[] = ['label' => $label, 'id' => $id];
     }
 
     $choice = sanitize_key($_POST['photo_choice'] ?? 'season');
@@ -222,7 +319,10 @@ add_action('admin_post_ynl_save', function () {
     });
 
     $when = in_array($_POST['when'] ?? '', ['now', 'saturday', 'draft'], true) ? $_POST['when'] : 'now';
-    $id = ynl_save_newsletter(['post_id' => $post_id, 'date' => $date, 'title' => $title, 'files' => $files, 'photo' => $photo, 'when' => $when]);
+    $id = ynl_save_newsletter([
+        'post_id' => $post_id, 'date' => $date, 'title' => $title, 'files' => $files, 'photo' => $photo, 'when' => $when,
+        'extras' => isset($_POST['ynl_extras_present']) ? $extras : null,
+    ]);
     if (is_wp_error($id)) {
         $fail($id->get_error_message());
     }

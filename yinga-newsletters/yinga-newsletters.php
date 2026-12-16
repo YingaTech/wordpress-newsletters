@@ -23,6 +23,7 @@ define('YNL_URL', plugin_dir_url(__FILE__));
 /** Post meta: the Sunday the newsletter is for (Y-m-d), and its files as [['label' => ..., 'id' => attachment ID]]. */
 const YNL_META_DATE = '_ynl_date';
 const YNL_META_FILES = '_ynl_files';
+const YNL_META_EXTRAS = '_ynl_extras';
 
 require_once YNL_DIR . 'includes/liturgy.php';
 require_once YNL_DIR . 'includes/settings.php';

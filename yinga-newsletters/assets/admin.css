@@ -34,6 +34,7 @@
 .ynl-admin .ynl-working .spinner { float: none; margin: 0 6px 0 0; }
 .ynl-admin .ynl-thumbs { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 8px; }
 .ynl-admin .ynl-thumbs img { width: 72px; height: 72px; object-fit: cover; border-radius: 4px; }
+.ynl-admin .ynl-clear-photo[hidden] { display: none; }
 .ynl-admin .ynl-mig td, .ynl-admin .ynl-mig th { vertical-align: top; }
 .ynl-admin .ynl-warn { color: #b32d2e; }
 @media (max-width: 782px) { .ynl-admin .ynl-row { flex-direction: column; gap: 0; } .ynl-admin .ynl-row .ynl-f:first-child { flex: none; } }

@@ -1,4 +1,4 @@
-/* global jQuery, wp, ynlAdmin */
+/* global jQuery, wp, ynlAdmin, ynlSeasonPhotos */
 // The "Add newsletter" form and the season photo pickers on the settings screen.
 jQuery(function ($) {
   // --- Add newsletter ---
@@ -112,7 +112,14 @@ jQuery(function ($) {
     e.preventDefault();
     var $input = $('#' + $(this).data('target'));
     var $thumbs = $('.ynl-thumbs[data-for="' + $(this).data('target') + '"]');
-    var frame = wp.media({ title: 'Photos for this season', library: { type: 'image' }, multiple: 'add', button: { text: 'Use these photos' } });
+    var single = $(this).data('single') === 1;
+    var $clear = $(this).siblings('.ynl-clear-photo');
+    var frame = wp.media({
+      title: single ? ynlSeasonPhotos.choose : 'Photos for this season',
+      library: { type: 'image' },
+      multiple: single ? false : 'add',
+      button: { text: single ? ynlSeasonPhotos.use : 'Use these photos' }
+    });
     frame.on('open', function () {
       var sel = frame.state().get('selection');
       ($input.val() || '').split(',').filter(Boolean).forEach(function (id) { sel.add(wp.media.attachment(id)); });
@@ -126,7 +133,15 @@ jQuery(function ($) {
         $thumbs.append($('<img alt="">').attr('src', (a.sizes && (a.sizes.thumbnail || a.sizes.full) || a).url));
       });
       $input.val(ids.join(','));
+      $clear.prop('hidden', !ids.length);
     });
     frame.open();
+  });
+  $('.ynl-clear-photo').on('click', function () {
+    var $cell = $(this).closest('.ynl-single-photo');
+    $cell.find('input[type=hidden]').val('');
+    $cell.find('.ynl-thumbs').empty();
+    $(this).prop('hidden', true);
+    $cell.find('.ynl-pick-photos').trigger('focus');
   });
 });

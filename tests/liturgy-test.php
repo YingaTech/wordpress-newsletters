@@ -68,6 +68,8 @@ $cases = [
 $seasons = ['2026-12-13' => 'advent', '2026-12-27' => 'christmas', '2027-02-14' => 'lent', '2027-03-21' => 'holy-week',
     '2027-04-04' => 'easter', '2027-06-06' => 'ordinary', '2027-01-17' => 'ordinary', '2027-01-03' => 'christmas',
     '2026-04-05' => 'easter', '2026-05-24' => 'easter', '2026-05-31' => 'ordinary', '2026-03-29' => 'holy-week'];
+$advent_weeks = ['2026-11-28' => 0, '2026-11-29' => 1, '2026-12-06' => 2, '2026-12-13' => 3,
+    '2026-12-20' => 4, '2026-12-24' => 4, '2026-12-25' => 0, '2023-12-24' => 4, '2022-12-25' => 0];
 
 $fail = 0;
 // WordPress hands over dates in the site's timezone; British Summer Time put every summer Sunday a week out once.
@@ -87,6 +89,13 @@ foreach (['UTC', 'Europe/London', 'Pacific/Auckland', 'America/New_York'] as $zo
             echo "FAIL season $date ($zone): got '$got', want '$want'\n";
         }
     }
+    foreach ($advent_weeks as $date => $want) {
+        $got = ynl_advent_week(new DateTimeImmutable($date, $tz));
+        if ($got !== $want) {
+            $fail++;
+            echo "FAIL Advent week $date ($zone): got $got, want $want\n";
+        }
+    }
 }
 // "the" in titles: every name the calendar gives either takes it or is a listed exception.
 $the = ['3rd Sunday of Advent' => true, 'Epiphany of the Lord' => true, 'Most Holy Trinity' => true, 'Solemnity of All Saints' => true,
@@ -97,5 +106,5 @@ foreach ($the as $name => $want) {
         echo "FAIL the: '$name' should " . ($want ? '' : 'not ') . "take \"the\"\n";
     }
 }
-echo $fail ? "$fail failed\n" : 4 * (count($cases) + count($seasons)) + count($the) . " passed\n";
+echo $fail ? "$fail failed\n" : 4 * (count($cases) + count($seasons) + count($advent_weeks)) + count($the) . " passed\n";
 exit($fail ? 1 : 0);

@@ -32,6 +32,7 @@ function ynl_settings(): array
         // left and right halves, 'booklet' splits them and puts the halves in reading order for a folded A4 leaflet.
         'split' => in_array($s['split'] ?? '', ['off', 'order', 'booklet'], true) ? $s['split'] : 'off',
         'season_photos' => array_map(fn ($ids) => array_values(array_filter(array_map('absint', (array) $ids))), (array) ($s['season_photos'] ?? [])),
+        'advent_photos' => array_map('absint', array_intersect_key((array) ($s['advent_photos'] ?? []), array_fill_keys(range(1, 4), 0))),
         'list_page' => absint($s['list_page'] ?? 0),
         'per_page' => max(4, min(48, absint($s['per_page'] ?? 12))),
         // Publishing "Schedule for Saturday" puts a newsletter live at this time on the day before its Sunday.
@@ -74,15 +75,26 @@ add_action('admin_post_ynl_settings', function () {
     }
     check_admin_referer('ynl_settings');
     $in = wp_unslash($_POST);
+    $current = ynl_settings();
     $photos = [];
     foreach (array_keys(YNL_SEASONS) as $season) {
-        $photos[$season] = array_filter(array_map('absint', explode(',', (string) ($in['season_photos'][$season] ?? ''))));
+        $photos[$season] = isset($in['season_photos'][$season])
+            ? array_filter(array_map('absint', explode(',', (string) $in['season_photos'][$season])))
+            : ($current['season_photos'][$season] ?? []);
+    }
+    $advent = $current['advent_photos'];
+    foreach (range(1, 4) as $week) {
+        if (isset($in['advent_photos'][$week])) {
+            $id = absint($in['advent_photos'][$week]);
+            $advent[$week] = $id && wp_attachment_is_image($id) ? $id : 0;
+        }
     }
     ynl_save_settings([
         'slots' => preg_split('/\R/', (string) ($in['slots'] ?? '')),
         'title_format' => sanitize_text_field($in['title_format'] ?? '{name}'),
         'split' => sanitize_key($in['split'] ?? 'off'),
         'season_photos' => $photos,
+        'advent_photos' => $advent,
         'list_page' => absint($in['list_page'] ?? 0),
         'per_page' => absint($in['per_page'] ?? 12),
         'schedule_time' => sanitize_text_field($in['schedule_time'] ?? '08:00'),
@@ -103,6 +115,10 @@ function ynl_settings_screen(): void
     wp_enqueue_media();
     [$js, $ver] = ynl_asset('assets/admin.js');
     wp_enqueue_script('ynl-admin', $js, ['jquery'], $ver, true);
+    wp_localize_script('ynl-admin', 'ynlSeasonPhotos', [
+        'choose' => __('Choose a photo for this Sunday', 'yinga-newsletters'),
+        'use' => __('Use this photo', 'yinga-newsletters'),
+    ]);
     [$css, $cver] = ynl_asset('assets/admin.css');
     wp_enqueue_style('ynl-admin', $css, [], $cver);
     ?>
@@ -132,10 +148,19 @@ function ynl_settings_screen(): void
                     <td><input id="ynl-time" name="schedule_time" type="time" value="<?php echo esc_attr($s['schedule_time']); ?>"> <?php esc_html_e('on the Saturday', 'yinga-newsletters'); ?></td></tr>
             </table>
             <h2><?php esc_html_e('Photos for each season', 'yinga-newsletters'); ?></h2>
-            <p><?php esc_html_e('A new newsletter gets one of its season\'s photos unless you choose another. With more than one, they take turns.', 'yinga-newsletters'); ?></p>
+            <p><?php esc_html_e('Choose one photo for each Sunday of Advent. In other seasons, photos take turns when you choose more than one. You can still choose a different photo on any newsletter.', 'yinga-newsletters'); ?></p>
             <table class="form-table ynl-seasons" role="presentation">
+                <?php foreach (range(1, 4) as $week) : $id = $s['advent_photos'][$week] ?? 0; $field = 'ynl-advent-' . $week; ?>
+                <tr><th scope="row"><?php printf(esc_html__('Advent week %d', 'yinga-newsletters'), $week); ?></th><td class="ynl-single-photo">
+                    <div class="ynl-thumbs" data-for="<?php echo esc_attr($field); ?>"><?php echo $id ? wp_get_attachment_image($id, 'thumbnail') : ''; ?></div>
+                    <input type="hidden" id="<?php echo esc_attr($field); ?>" name="advent_photos[<?php echo esc_attr((string) $week); ?>]" value="<?php echo esc_attr($id ? (string) $id : ''); ?>">
+                    <button type="button" class="button ynl-pick-photos" data-single="1" data-target="<?php echo esc_attr($field); ?>"><?php esc_html_e('Choose photo', 'yinga-newsletters'); ?></button>
+                    <button type="button" class="button ynl-clear-photo" <?php echo $id ? '' : 'hidden'; ?>><?php esc_html_e('Remove photo', 'yinga-newsletters'); ?></button>
+                </td></tr>
+                <?php endforeach; ?>
                 <?php foreach (YNL_SEASONS as $key => $label) : $ids = $s['season_photos'][$key] ?? []; ?>
-                <tr><th scope="row"><?php echo esc_html($label); ?></th><td>
+                <?php if ($key === 'advent' && ! $ids) { continue; } ?>
+                <tr><th scope="row"><?php echo $key === 'advent' ? esc_html__('Advent fallback photos', 'yinga-newsletters') : esc_html($label); ?></th><td>
                     <div class="ynl-thumbs" data-for="ynl-sp-<?php echo esc_attr($key); ?>"><?php foreach ($ids as $id) { echo wp_get_attachment_image($id, 'thumbnail'); } ?></div>
                     <input type="hidden" id="ynl-sp-<?php echo esc_attr($key); ?>" name="season_photos[<?php echo esc_attr($key); ?>]" value="<?php echo esc_attr(implode(',', $ids)); ?>">
                     <button type="button" class="button ynl-pick-photos" data-target="ynl-sp-<?php echo esc_attr($key); ?>"><?php esc_html_e('Choose photos', 'yinga-newsletters'); ?></button>

@@ -58,7 +58,15 @@ function ynl_next_sunday(): DateTimeImmutable
 /** The season's photo for that Sunday. With several, they take turns week by week. */
 function ynl_season_photo(DateTimeImmutable $d): int
 {
-    $ids = ynl_settings()['season_photos'][ynl_season($d)] ?? [];
+    $settings = ynl_settings();
+    $season = ynl_season($d);
+    if ($season === 'advent') {
+        $id = $settings['advent_photos'][ynl_advent_week($d)] ?? 0;
+        if ($id && wp_attachment_is_image($id)) {
+            return $id;
+        }
+    }
+    $ids = $settings['season_photos'][$season] ?? [];
     $ids = array_values(array_filter($ids, fn ($id) => wp_attachment_is_image($id)));
 
     return $ids ? $ids[intdiv((int) $d->format('U'), WEEK_IN_SECONDS) % count($ids)] : 0;

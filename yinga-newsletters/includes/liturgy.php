@@ -57,6 +57,19 @@ function ynl_season(DateTimeImmutable $day): string
     return 'ordinary';
 }
 
+/** Advent week (1–4) of the calendar date, or zero outside Advent. */
+function ynl_advent_week(DateTimeImmutable $day): int
+{
+    $day = ynl_day($day);
+    $year = (int) $day->format('Y');
+    $first = ynl_advent1($year);
+    if ($day < $first || $day >= ynl_day("$year-12-25")) {
+        return 0;
+    }
+
+    return intdiv((int) $first->diff($day)->days, 7) + 1;
+}
+
 /** Suggested name for the Sunday on (or the Sunday after) the given date, without a leading "The". */
 function ynl_sunday_name(DateTimeImmutable $day): string
 {

@@ -170,7 +170,7 @@ function ynl_render_newsletter($attrs, $content, $block): string
                         <button type="button" class="ynl-k ynl-zoom-out" aria-label="<?php esc_attr_e('Zoom out', 'yinga-newsletters'); ?>">−</button>
                         <span class="ynl-zoom-val">100%</span>
                         <button type="button" class="ynl-k ynl-zoom-in" aria-label="<?php esc_attr_e('Zoom in', 'yinga-newsletters'); ?>">+</button>
-                        <button type="button" class="ynl-k ynl-full" aria-label="<?php esc_attr_e('Full screen', 'yinga-newsletters'); ?>">⤢</button>
+                        <button type="button" class="ynl-k ynl-full" aria-label="<?php esc_attr_e('Full screen', 'yinga-newsletters'); ?>"><svg class="ynl-i-enter" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg><svg class="ynl-i-exit" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/></svg></button>
                     </span>
                 </div>
                 <div class="ynl-pages"><p class="ynl-loading"><?php esc_html_e('Loading the newsletter…', 'yinga-newsletters'); ?>

@@ -28,9 +28,9 @@ function ynl_settings(): array
         'slots' => array_values(array_filter(array_map('trim', (array) ($s['slots'] ?? ['Newsletter'])))) ?: ['Newsletter'],
         // {name} is the Sunday's name, e.g. "3rd Sunday of Advent".
         'title_format' => (string) ($s['title_format'] ?? '{name}'),
-        // Landscape pages on phones: 'off' shows them whole, 'order' splits each into its left and right halves,
-        // 'booklet' splits them and puts the halves in reading order for a folded A4 leaflet.
-        'split' => in_array($s['split'] ?? '', ['off', 'order', 'booklet'], true) ? $s['split'] : 'booklet',
+        // Landscape pages on phones: 'off' shows them whole, as a PDF reader does, 'order' splits each into its
+        // left and right halves, 'booklet' splits them and puts the halves in reading order for a folded A4 leaflet.
+        'split' => in_array($s['split'] ?? '', ['off', 'order', 'booklet'], true) ? $s['split'] : 'off',
         'season_photos' => array_map(fn ($ids) => array_values(array_filter(array_map('absint', (array) $ids))), (array) ($s['season_photos'] ?? [])),
         'list_page' => absint($s['list_page'] ?? 0),
         'per_page' => max(4, min(48, absint($s['per_page'] ?? 12))),
@@ -74,7 +74,7 @@ add_action('admin_post_ynl_settings', function () {
     ynl_save_settings([
         'slots' => preg_split('/\R/', (string) ($in['slots'] ?? '')),
         'title_format' => sanitize_text_field($in['title_format'] ?? '{name}'),
-        'split' => sanitize_key($in['split'] ?? 'booklet'),
+        'split' => sanitize_key($in['split'] ?? 'off'),
         'season_photos' => $photos,
         'list_page' => absint($in['list_page'] ?? 0),
         'per_page' => absint($in['per_page'] ?? 12),
@@ -107,7 +107,7 @@ function ynl_settings_screen(): void
                     <td><input id="ynl-title" name="title_format" type="text" class="regular-text" value="<?php echo esc_attr($s['title_format']); ?>">
                     <p class="description"><?php esc_html_e('{name} is the Sunday, e.g. "3rd Sunday of Advent". "Newsletters for the {name}" gives "Newsletters for the 3rd Sunday of Advent".', 'yinga-newsletters'); ?></p></td></tr>
                 <tr><th scope="row"><?php esc_html_e('Wide pages on phones', 'yinga-newsletters'); ?></th>
-                    <td><?php foreach (['booklet' => __('Folded leaflet: show each half page on its own, in reading order', 'yinga-newsletters'), 'order' => __('Show each half page on its own, left then right', 'yinga-newsletters'), 'off' => __('Show pages whole', 'yinga-newsletters')] as $v => $label) : ?>
+                    <td><?php foreach (['off' => __('Show pages whole, as a PDF reader does', 'yinga-newsletters'), 'booklet' => __('Folded leaflet: show each half page on its own, in reading order', 'yinga-newsletters'), 'order' => __('Show each half page on its own, left then right', 'yinga-newsletters')] as $v => $label) : ?>
                         <label style="display:block;margin-bottom:4px"><input type="radio" name="split" value="<?php echo esc_attr($v); ?>" <?php checked($s['split'], $v); ?>> <?php echo esc_html($label); ?></label>
                     <?php endforeach; ?><p class="description"><?php esc_html_e('Only applies to landscape pages, and only on small screens.', 'yinga-newsletters'); ?></p></td></tr>
                 <tr><th scope="row"><label for="ynl-list"><?php esc_html_e('Newsletters page', 'yinga-newsletters'); ?></label></th>

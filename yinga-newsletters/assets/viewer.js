@@ -1,9 +1,10 @@
 // Newsletter viewer: draws the PDF with pdf.js (bundled, so nothing goes to a third party) because phones won't
 // show a PDF embedded in a page. Pages are drawn as they scroll into view, sized to fit the viewer.
 //
-// On small screens, landscape pages can be split into their two halves (data-split="order"), or split and put
-// in reading order for a folded A4 leaflet (data-split="booklet"): St Patrick's prints one sheet folded in two,
-// so PDF page 1 is [back, front] and page 2 is [inside left, inside right].
+// Pages are shown whole by default, as a PDF reader shows them. On small screens, landscape pages can instead be
+// split into their two halves (data-split="order"), or split and put in reading order for a folded A4 leaflet
+// (data-split="booklet"): St Patrick's prints one sheet folded in two, so PDF page 1 is [back, front] and page 2
+// is [inside left, inside right].
 
 const SMALL = 700;
 const ZOOMS = [0.5, 0.75, 1, 1.25, 1.5, 2, 3];
@@ -175,7 +176,11 @@ async function setup(viewer) {
       window.open(files[state.file].url, '_blank', 'noopener');
     }
   });
-  document.addEventListener('fullscreenchange', () => layout());
+  const fullBtn = viewer.querySelector('.ynl-full');
+  document.addEventListener('fullscreenchange', () => {
+    fullBtn.setAttribute('aria-label', document.fullscreenElement === viewer ? 'Exit full screen' : 'Full screen');
+    layout();
+  });
 
   for (const tab of viewer.querySelectorAll('.ynl-tab')) {
     tab.addEventListener('click', () => {

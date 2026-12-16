@@ -56,9 +56,16 @@ function ynl_category_id(): int
     return is_wp_error($r) ? 0 : (int) $r['term_id'];
 }
 
+/** A title from the format: "Newsletters for the {name}" gives "Newsletters for the 3rd Sunday of Advent", but
+ *  "Newsletters for Pentecost Sunday", as the "the" goes for names that don't take one. */
 function ynl_title(string $name): string
 {
-    return trim(str_replace('{name}', $name, ynl_settings()['title_format']));
+    $format = ynl_settings()['title_format'];
+    if (! ynl_takes_the($name)) {
+        $format = preg_replace('/\bthe\s+\{name\}/i', '{name}', $format);
+    }
+
+    return trim(str_replace('{name}', $name, $format));
 }
 
 add_action('admin_post_ynl_settings', function () {
@@ -105,7 +112,7 @@ function ynl_settings_screen(): void
                     <p class="description"><?php esc_html_e('One per line, e.g. one per church. Each gets its own upload box and its own tab on the newsletter page.', 'yinga-newsletters'); ?></p></td></tr>
                 <tr><th scope="row"><label for="ynl-title"><?php esc_html_e('Title format', 'yinga-newsletters'); ?></label></th>
                     <td><input id="ynl-title" name="title_format" type="text" class="regular-text" value="<?php echo esc_attr($s['title_format']); ?>">
-                    <p class="description"><?php esc_html_e('{name} is the Sunday, e.g. "3rd Sunday of Advent". "Newsletters for the {name}" gives "Newsletters for the 3rd Sunday of Advent".', 'yinga-newsletters'); ?></p></td></tr>
+                    <p class="description"><?php esc_html_e('{name} is the Sunday, e.g. "3rd Sunday of Advent". "Newsletters for the {name}" gives "Newsletters for the 3rd Sunday of Advent", and "Newsletters for Pentecost Sunday" for names that don\'t take "the".', 'yinga-newsletters'); ?></p></td></tr>
                 <tr><th scope="row"><?php esc_html_e('Wide pages on phones', 'yinga-newsletters'); ?></th>
                     <td><?php foreach (['off' => __('Show pages whole, as a PDF reader does', 'yinga-newsletters'), 'booklet' => __('Folded leaflet: show each half page on its own, in reading order', 'yinga-newsletters'), 'order' => __('Show each half page on its own, left then right', 'yinga-newsletters')] as $v => $label) : ?>
                         <label style="display:block;margin-bottom:4px"><input type="radio" name="split" value="<?php echo esc_attr($v); ?>" <?php checked($s['split'], $v); ?>> <?php echo esc_html($label); ?></label>

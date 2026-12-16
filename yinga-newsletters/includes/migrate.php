@@ -94,7 +94,7 @@ function ynl_migrate_plan(WP_Post $p): array
         unset($left[$match]);
     }
 
-    $date = ynl_migrate_date($p, array_column($files, 'url'));
+    $date = ynl_migrate_date($p);
     $notes = [];
     if (count($files) < count($slots)) {
         $notes[] = sprintf(__('Only %1$d of %2$d files found', 'yinga-newsletters'), count($files), count($slots));
@@ -113,36 +113,21 @@ function ynl_migrate_plan(WP_Post $p): array
         $notes[] = sprintf(__('The calendar says "%s"', 'yinga-newsletters'), $suggested);
     }
 
-    if ($date['from'] === 'tag') {
-        foreach ($files as $f) {
-            $named = ynl_migrate_file_date($f['url']);
-            if ($named && $named != $date['date']) {
-                $notes[] = sprintf(__('%1$s says %2$s', 'yinga-newsletters'), basename($f['url']), ynl_date_label($named));
-            }
-        }
-    }
-
     return ['post' => $p, 'date' => $date['date'], 'date_from' => $date['from'], 'files' => $files, 'notes' => $notes, 'clash' => false];
 }
 
 /**
- * The Sunday the post is for: from a date tag like "13th December 2026", else from a file name like
- * "26th-April-2026.pdf", else the Sunday on or after the post's date.
+ * The Sunday the post is for: from a date tag like "13th December 2026" or "11th Jan 2026", else the Sunday on or
+ * after the day it was posted. A post put up late lands a week out, but then it shares a Sunday with the next
+ * week's post, which the preview flags so its date tag can be fixed by hand.
  */
-function ynl_migrate_date(WP_Post $p, array $urls = []): array
+function ynl_migrate_date(WP_Post $p): array
 {
     foreach (wp_get_post_tags($p->ID) as $tag) {
-        $name = preg_replace('/(\d+)(st|nd|rd|th)\b/i', '$1', $tag->name);
-        $d = DateTimeImmutable::createFromFormat('!j F Y', trim($name), wp_timezone());
+        $d = ynl_migrate_tag_date($tag->name);
         if ($d) {
             // Some tags name the Saturday; the newsletter is for the Sunday.
             return ['date' => $d->format('w') === '0' ? $d : $d->modify('next sunday'), 'from' => 'tag'];
-        }
-    }
-    foreach ($urls as $url) {
-        $d = ynl_migrate_file_date($url);
-        if ($d) {
-            return ['date' => $d, 'from' => 'file name'];
         }
     }
     $d = new DateTimeImmutable($p->post_date, wp_timezone());
@@ -151,22 +136,15 @@ function ynl_migrate_date(WP_Post $p, array $urls = []): array
     return ['date' => $d->format('w') === '0' ? $d : $d->modify('next sunday'), 'from' => 'post date'];
 }
 
-/**
- * The Sunday named in a file name, e.g. "26th-April-2026.pdf", "2ndAugust2026.pdf" or
- * "11th-Sunday-in-Ordinary-Time-14June2026.docx". Null when there's no full day, month and year.
- */
-function ynl_migrate_file_date(string $url): ?DateTimeImmutable
+/** A date tag: a day, a month (in full or short) and a year, like "13th December 2026" or "11th Jan 2026". */
+function ynl_migrate_tag_date(string $tag): ?DateTimeImmutable
 {
-    $name = basename((string) parse_url($url, PHP_URL_PATH));
-    if (! preg_match('/(?<!\d)(\d{1,2})(?:st|nd|rd|th)?[-_ .]*(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*[-_ .]*(\d{4})(?!\d)/i', $name, $m)) {
+    if (! preg_match('/^\s*(\d{1,2})(?:st|nd|rd|th)?\s+(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?\s+(\d{4})\s*$/i', $tag, $m)) {
         return null;
     }
     $d = DateTimeImmutable::createFromFormat('!j M Y', "$m[1] " . ucfirst(strtolower($m[2])) . " $m[3]", wp_timezone());
-    if (! $d || (int) $d->format('j') !== (int) $m[1]) {
-        return null; // e.g. 31 June
-    }
 
-    return $d->format('w') === '0' ? $d : $d->modify('next sunday');
+    return $d && (int) $d->format('j') === (int) $m[1] ? $d : null; // not "31st June"
 }
 
 function ynl_migrate_one(array $plan, bool $delete_originals): bool|WP_Error

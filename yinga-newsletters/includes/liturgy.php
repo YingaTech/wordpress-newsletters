@@ -190,6 +190,15 @@ function ynl_baptism(int $y): DateTimeImmutable
     return (int) $e->format('j') >= 7 ? $e->modify('+1 day') : $e->modify('+7 days');
 }
 
+/**
+ * Whether a name from ynl_sunday_name() reads with "the" in front: "the 3rd Sunday of Advent", "the Epiphany of the
+ * Lord", but "Pentecost Sunday" and "Christ the King". The names are a fixed set, so the exceptions are listed.
+ */
+function ynl_takes_the(string $name): bool
+{
+    return ! in_array($name, ['Christmas Day', 'Palm Sunday', 'Easter Sunday', 'Pentecost Sunday', 'Christ the King', 'Sts Peter and Paul'], true);
+}
+
 function ynl_ordinal(int $n): string
 {
     $s = ($n % 100 >= 11 && $n % 100 <= 13) ? 'th' : (['th', 'st', 'nd', 'rd'][$n % 10] ?? 'th');

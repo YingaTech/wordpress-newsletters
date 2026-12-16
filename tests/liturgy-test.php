@@ -88,5 +88,14 @@ foreach (['UTC', 'Europe/London', 'Pacific/Auckland', 'America/New_York'] as $zo
         }
     }
 }
-echo $fail ? "$fail failed\n" : 4 * (count($cases) + count($seasons)) . " passed\n";
+// "the" in titles: every name the calendar gives either takes it or is a listed exception.
+$the = ['3rd Sunday of Advent' => true, 'Epiphany of the Lord' => true, 'Most Holy Trinity' => true, 'Solemnity of All Saints' => true,
+    'Pentecost Sunday' => false, 'Easter Sunday' => false, 'Christ the King' => false, 'Christmas Day' => false, 'Palm Sunday' => false];
+foreach ($the as $name => $want) {
+    if (ynl_takes_the($name) !== $want) {
+        $fail++;
+        echo "FAIL the: '$name' should " . ($want ? '' : 'not ') . "take \"the\"\n";
+    }
+}
+echo $fail ? "$fail failed\n" : 4 * (count($cases) + count($seasons)) + count($the) . " passed\n";
 exit($fail ? 1 : 0);

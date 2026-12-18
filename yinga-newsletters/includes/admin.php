@@ -122,6 +122,7 @@ function ynl_add_screen(): void
     $date = $editing ? ynl_date($post) : ynl_next_sunday();
     $sug = ynl_suggest($date, $editing ? $post->ID : 0);
     $slots = ynl_admin_slots($editing ? $post : null);
+    $allow_missing = count($s['slots']) > 1;
     $extras = $editing ? ynl_files($post, YNL_META_EXTRAS) : [];
     $last = ynl_last_photo($editing ? $post->ID : 0);
     $current = $editing ? (int) get_post_thumbnail_id($post) : 0;
@@ -161,9 +162,12 @@ function ynl_add_screen(): void
                 <a class="ynl-dupe-link" href="<?php echo esc_url($sug['existing']['url'] ?? '#'); ?>"><?php esc_html_e('Edit that newsletter', 'yinga-newsletters'); ?></a>
             </p></div>
 
+            <?php if ($allow_missing) : ?>
+            <p><?php esc_html_e('You can publish with the files you have and add the rest later.', 'yinga-newsletters'); ?></p>
+            <?php endif; ?>
             <?php foreach ($slots as $i => $slot) : ?>
             <div class="ynl-f"><label><?php echo esc_html(count($slots) > 1 ? $slot['label'] : __('Newsletter', 'yinga-newsletters')); ?></label>
-                <?php ynl_file_input("ynl_file[$i]", $accept, $slot['id'], ! $editing); ?>
+                <?php ynl_file_input("ynl_file[$i]", $accept, $slot['id'], ! $allow_missing && ! $editing); ?>
             </div>
             <?php endforeach; ?>
 
@@ -282,16 +286,15 @@ add_action('admin_post_ynl_save', function () {
         return $id;
     };
 
+    $allow_missing = count(ynl_settings()['slots']) > 1;
     $files = [];
     foreach (ynl_admin_slots($post_id ?: null) as $i => $slot) {
         $id = $upload('ynl_file', $i, $slot['label']) ?: $slot['id'];
         if ($id) {
             $files[] = ['label' => $slot['label'], 'id' => $id];
-        } elseif (! $post_id) {
-            $fail(sprintf(__('Please choose the file for %s.', 'yinga-newsletters'), $slot['label']));
         }
     }
-    if (! $files) {
+    if (! $allow_missing && ! $files) {
         $fail(__('Please keep or upload at least one parish newsletter.', 'yinga-newsletters'));
     }
 
@@ -338,6 +341,9 @@ add_action('admin_post_ynl_save', function () {
         default => sprintf(__('<b>%s</b> is on the website.', 'yinga-newsletters'), esc_html($title)),
     };
     $msg .= sprintf(' <a href="%s" target="_blank">%s</a>', esc_url($status === 'publish' ? get_permalink($id) : get_preview_post_link($id)), esc_html__('View it', 'yinga-newsletters'));
+    if ($allow_missing && ! $post_id) {
+        $msg .= sprintf(' <a href="%s">%s</a>', esc_url(admin_url('admin.php?page=ynl-add&post=' . $id)), esc_html__('Edit newsletter', 'yinga-newsletters'));
+    }
     ynl_notice('success', $msg);
     wp_safe_redirect(admin_url('admin.php?page=ynl-add' . ($post_id ? '&post=' . $post_id : '')));
     exit;

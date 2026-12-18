@@ -135,6 +135,7 @@ function ynl_render_newsletter($attrs, $content, $block): string
     $next = ynl_adjacent($post, 1);
     $photo = get_the_post_thumbnail($post, 'large', ['class' => 'ynl-band-photo', 'alt' => '']);
     $several = count($files) > 1;
+    $label_downloads = $several || count($s['slots']) > 1 || ! $parish_files;
     $viewer_files = [];
     foreach ($files as $i => $file) {
         $viewer_files[] = ['label' => $file['label'], 'url' => $file['url'], 'split' => $i < count($parish_files) ? $s['split'] : 'off'];
@@ -148,18 +149,23 @@ function ynl_render_newsletter($attrs, $content, $block): string
                 <?php if ($list) : ?><a class="ynl-crumb" href="<?php echo esc_url($list); ?>">← <?php esc_html_e('All newsletters', 'yinga-newsletters'); ?></a><?php endif; ?>
                 <h1 class="ynl-title"><?php echo esc_html(get_the_title($post)); ?></h1>
                 <p class="ynl-date"><?php printf(esc_html__('Weekend of Sunday %s', 'yinga-newsletters'), esc_html(ynl_date_label($d))); ?></p>
+                <?php if ($files) : ?>
                 <div class="ynl-btns">
                     <?php foreach ($files as $f) : ?>
-                    <a class="ynl-btn ynl-btn-pri" href="<?php echo esc_url($f['url']); ?>" download><?php echo $several || ! $parish_files
+                    <a class="ynl-btn ynl-btn-pri" href="<?php echo esc_url($f['url']); ?>" download><?php echo $label_downloads
                         ? sprintf(esc_html__('Download %s', 'yinga-newsletters'), esc_html($f['label']))
                         : esc_html__('Download PDF', 'yinga-newsletters'); ?></a>
                     <?php endforeach; ?>
                 </div>
+                <?php endif; ?>
             </div>
             <?php echo $photo; ?>
         </div></section>
 
         <div class="ynl-in">
+            <?php if (! $parish_files) : ?>
+            <p class="ynl-empty"><?php esc_html_e('Parish newsletters will be added as they become available.', 'yinga-newsletters'); ?></p>
+            <?php endif; ?>
             <?php if ($files) : ?>
             <div class="ynl-viewer" data-split="<?php echo esc_attr($s['split']); ?>"
                  data-pdfjs="<?php echo esc_url(YNL_URL . 'assets/pdfjs/'); ?>"
